@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 jobs:
-  trial-check-v2:
+  trial-check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
