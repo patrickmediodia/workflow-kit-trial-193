@@ -1,0 +1,12 @@
+name: ci
+on:
+  pull_request:
+    branches: [main, "feature/**"]
+permissions:
+  contents: read
+jobs:
+  trial-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: test ! -f fail.txt
