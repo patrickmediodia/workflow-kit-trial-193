@@ -45,7 +45,7 @@
     ".workflow-kit/workflow/testing.md": "723111c2332c1d241c99451a33efa9988cba73e3994584e3936819aed731c3a1",
     ".workflow-kit/workflow/verification.md": "9c1b96da133c94ed794eb9892545d27d240359d5a2cdc5ec7c2f9843308512fa"
   },
-  "commit": "b3fbf1d7ac547f178ce2d5b92683fe47c351f4d4",
+  "commit": "ec358aa157d719f19d511cde5206552e26cf53d5",
   "components": [
     "templates",
     "github",
