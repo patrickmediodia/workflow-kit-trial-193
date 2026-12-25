@@ -10,3 +10,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: test ! -f fail.txt
+      - run: python3 -m unittest -v
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
