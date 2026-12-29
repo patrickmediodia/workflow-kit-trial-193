@@ -8,6 +8,7 @@
     ".claude/agents/reviewer.md": "ecbc412b3dc024d77c1b4c515b6097aba1ea9bef890e5726e537249b355f52e2",
     ".claude/agents/synthesizer.md": "d6c977c9d463697a6d7f884400ac99de68c17bfce21460bc37adce6ad53fb9fa",
     ".claude/agents/verifier.md": "b927406bc98ab125a493393c4701ecd65c8fc1ba07631b36d3762b493478c23e",
+    ".claude/rules/workflow-kit.md": "06d692fd2f2bdfa8beeebf783b3dd1cdf37ff2dc513cf05d4031422070b5fa2c",
     ".codex/agents/artifact-writer.toml": "08b94d41d651d8e3f729b0d8a58c562bac45b77758d9335aae2a5bcdf34722c5",
     ".codex/agents/classifier.toml": "3e99c8021501e0608488ce9cc5a2f5c5dc9d00ac8f0a80c7a9fbe3531665045c",
     ".codex/agents/implementer.toml": "4a66d9279c36fb7c792b21c515bee73008b1723331b67b8ef92ed289ce64127d",
