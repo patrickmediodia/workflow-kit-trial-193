@@ -99,15 +99,19 @@ Use a feature branch when two or more tickets, each with its own pull request,
 must reach the default branch together. Project rules may name another target
 branch, but cannot waive [final approval](approvals.md#final-approval) for the
 default branch. With [milestones](planning.md#split-large-work-into-milestones),
-give each milestone that needs a feature branch its own branch. Merge that
-branch into the default branch before you start the next milestone.
+give each milestone that needs a feature branch its own branch, and merge
+milestones into the default branch in order. Before you start the next one,
+merge that branch, unless the designated human agreed to
+[build on a waiting milestone](#build-on-a-waiting-milestone).
 
 ### Ticket merges
 
 - After the parent issue's [initial approval](approvals.md#initial-approval),
   the orchestrator creates `feature/<parent-id>-<slug>` from the latest remote
-  default branch. Create a milestone's branch when it starts, and name it for
-  the milestone.
+  default branch or, when you
+  [build on a waiting milestone](#build-on-a-waiting-milestone), from that
+  milestone's branch. Create a milestone's branch when it starts, and name it
+  for the milestone.
 - Start each ticket worktree from the latest remote feature branch, and target
   its pull request there. Use `Refs`, with no closing keywords in commit or
   merge messages.
@@ -135,7 +139,9 @@ resolutions also needs review.
 After the first ticket merges, open a draft pull request from the feature branch
 to the default branch, so that CI tests the combined code. It lists `Closes` for
 each completed ticket and `Refs` for the parent issue, and needs
-[review](review.md#review-scope).
+[review](review.md#review-scope). If the milestone
+[builds on a waiting one](#build-on-a-waiting-milestone), follow that section
+for the base and closing keywords.
 
 Before it merges:
 
@@ -148,6 +154,90 @@ Before it merges:
 After it merges, reopen any issue that should have stayed open,
 [confirm the closures](#merge-and-closure) and remove the label from closed
 issues.
+
+### Build on a waiting milestone
+
+A milestone waits when its work is complete and all required checks and reviews
+have passed on its current head and base. Only final approval and merge into
+the default branch may remain, plus the steps below that must wait until the
+earlier milestone merges.
+
+Start the next milestone before that merge only if all of these are true:
+
+- The designated human
+  [agreed to it in advance](planning.md#split-large-work-into-milestones), and
+  the record names the next milestone and how many may wait at once.
+- The milestone before it waits.
+- Fewer milestones than the agreed number have started and not merged.
+- Both milestones have a feature branch, and the default branch accepts merge
+  commits.
+
+To start it:
+
+1. Create its branch from the latest remote branch of the milestone before it.
+2. After its first ticket merges, check whether the earlier milestone has merged.
+   If so, follow the steps below for a merged milestone. Otherwise, open the
+   later final pull request as a draft against the earlier branch, so the diff
+   shows only the later work. Use `Refs`, with no closing keywords. Never merge
+   it into that branch.
+
+Do not link the pull requests as a GitHub stack, because GitHub rebases stacked
+branches.
+
+**When the earlier branch changes,** merge it into the later one in the same way
+as an [update from `main`](#update-from-main), and
+[renew affected evidence](verification.md#renew-evidence). Bring updates from
+`main` into the earliest unmerged milestone first, then into each later one.
+
+**When the earlier milestone is approved,** merge it with a merge commit.
+Keep its branch until you have checked ancestry and moved any later draft.
+
+**Once the earlier milestone has merged,** resume from the
+[parent issue](#parent-issues). Confirm what is already done.
+
+1. Check that the later branch contains the approved tip of the earlier pull
+   request. Use that commit, not the new merge commit on the default branch.
+   Run `git merge-base --is-ancestor <approved-tip> <later-branch>` on current
+   revisions. On exit 1, take in the earlier branch as above and check again.
+   Proceed only on exit 0. On any other error, stop.
+2. Record the default branch as the later milestone's target on the parent.
+   Keep the original branch it started from.
+3. If there is no later pull request, open the usual
+   [final pull request](#final-pull-request) directly against the default branch
+   once the first ticket has merged. Use the normal closing keywords, CI,
+   review and final approval. Skip the change of base below.
+
+**For an existing draft,** finish these steps even if the base has already
+changed:
+
+1. Change its base to the default branch. Replace `Refs` with `Closes` for each
+   completed ticket. Keep `Refs` for the parent.
+2. Close and reopen the draft for new CI. Renew affected reviews.
+3. Compare the new diff with the one reviewed before the change of base.
+   If no review had taken place, get the full review on the new base instead.
+   A missing record of a prior review counts as an unconfirmed comparison.
+
+If the diff changed, even if it shrank on the same head, or you cannot confirm
+a required match, stop. Report the difference or gap. After checks and review
+pass on the new base, get fresh final approval. Allow only fixes covered by
+[early approval](approvals.md#early-approval) when comparing. A difference
+caused by the new base is never such a fix.
+
+Ask for [final approval](approvals.md#final-approval) of the later milestone
+when ready. To request both merges together, follow
+[approve several steps at once](approvals.md#approve-several-steps-at-once).
+Name the intervening steps and require a matching reviewed diff before the
+later merge. Apply every stop condition there, including asking whether to
+revert or fix forward if a step or check fails after the merge.
+
+**When an earlier milestone is rejected or reverted,** stop every later one.
+Start nothing, approve no plans and merge nothing until the designated human
+answers. Tell them that the later branches contain that work and cannot merge
+without it, and that after a revert, merging them does not bring it back. Ask
+whether to:
+
+- fix the earlier milestone, after a revert by first reverting the revert, or
+- rebuild the later work on a new branch from the default branch.
 
 ## Parent issues
 
@@ -163,7 +253,8 @@ approval status, evidence and reviews instead of copying them:
 - the order of work, with dependencies and unplanned steps
 - what each [milestone](planning.md#split-large-work-into-milestones) makes
   possible, and its status
-- each feature branch and its final pull request
+- each feature branch, the branch it started from, its current target and its
+  final pull request once open
 - "Where to resume": each active ticket's stage, branch, last pushed revision,
   next step and what is waiting on people
 
