@@ -28,3 +28,11 @@ class ReadTest(unittest.TestCase):
             with self.subTest(line=line):
                 with self.assertRaisesRegex(ValueError, r"^line 3:"):
                     expenses.read(f"2026-12-01,food,12.50\n\n{line}")
+
+    def test_rejects_invalid_amount_with_line_number(self) -> None:
+        for amount in ("nan", "sNaN", "Infinity", "-Inf", "abc", ""):
+            with self.subTest(amount=amount):
+                with self.assertRaisesRegex(ValueError, r"^line 3:"):
+                    expenses.read(
+                        f"2026-12-01,food,12.50\n\n2026-12-02,food,{amount}"
+                    )

@@ -25,8 +25,9 @@ def read(text: str) -> list[Expense]:
         One record for each non-empty line, in the order of the text.
 
     Raises:
-        ValueError: A line does not have exactly three fields. The message
-            names the line number, counted from 1 and including empty lines.
+        ValueError: A line does not have exactly three fields, or its amount
+            is not a finite number. The message names the line number, counted
+            from 1 and including empty lines.
     """
     records: list[Expense] = []
     for number, line in enumerate(text.splitlines(), start=1):
@@ -38,5 +39,13 @@ def read(text: str) -> list[Expense]:
                 f"line {number}: expected 3 fields, got {len(fields)}"
             )
         date, category, amount = fields
-        records.append(Expense(date, category, decimal.Decimal(amount)))
+        try:
+            value = decimal.Decimal(amount)
+        except decimal.InvalidOperation as error:
+            raise ValueError(
+                f"line {number}: amount {amount!r} is not a number"
+            ) from error
+        if not value.is_finite():
+            raise ValueError(f"line {number}: amount {amount!r} is not finite")
+        records.append(Expense(date, category, value))
     return records
