@@ -11,6 +11,10 @@ class IsoTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             dates.iso(2026, 2, 30)
 
+    def test_rejects_a_number_too_large_for_a_date(self) -> None:
+        with self.assertRaises(ValueError):
+            dates.iso(2026, 1, 2**31)
+
 
 if __name__ == "__main__":
     unittest.main()
