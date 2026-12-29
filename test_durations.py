@@ -58,6 +58,29 @@ class ParseMinutesTest(unittest.TestCase):
             }
         )
 
+    def test_reads_clock_ranges(self) -> None:
+        self.assert_minutes(
+            {
+                "from 9:30 to 11:00": 90,
+                " From 09:05 To 09:50 ": 45,
+                "from 0:00 to 23:59": 1439,
+                "from 9:00 to 9:00": 0,
+            }
+        )
+
+    def test_rejects_unclear_clock_ranges(self) -> None:
+        for text in (
+            "from 11:00 to 9:30",
+            "from 23:00 to 24:00",
+            "from 9:60 to 11:00",
+            "from 9 to 11",
+            "from 9:30",
+            "from 9:30 to 11:00 to 12:00",
+        ):
+            with self.subTest(text=text):
+                with self.assertRaises(ValueError):
+                    durations.parse_minutes(text)
+
     def test_rejects_text_without_a_duration(self) -> None:
         for text in (
             "",

@@ -23,21 +23,37 @@ _UNITS = re.compile(
     re.ASCII,
 )
 
+# A span between two times on a 24-hour clock.
+_TIME_OF_DAY = r"([01]?\d|2[0-3]):([0-5]\d)"
+_RANGE = re.compile(
+    rf"from\s+{_TIME_OF_DAY}\s+to\s+{_TIME_OF_DAY}", re.ASCII
+)
+
 
 def parse_minutes(text: str) -> int:
     """Return the minutes in a duration that a person typed.
 
     Args:
         text: Hours, minutes or both, such as "2h 15m", "1.5 hours", "1:30"
-            or "half an hour". Case and surrounding spaces do not matter.
+            or "half an hour", or a range within one day on a 24-hour clock,
+            such as "from 9:30 to 11:00". Case and surrounding spaces do not
+            matter.
 
     Returns:
         The duration in minutes, rounded to a whole number.
 
     Raises:
-        ValueError: The text is not a duration.
+        ValueError: The text is not a duration, or its range ends before it
+            starts.
     """
     normalized = text.strip().lower()
+    span = _RANGE.fullmatch(normalized)
+    if span:
+        start_hour, start_minute, end_hour, end_minute = map(int, span.groups())
+        length = (end_hour - start_hour) * 60 + end_minute - start_minute
+        if length < 0:
+            raise ValueError(f"range ends before it starts: {text!r}")
+        return length
     for pattern, replacement in _WORD_FORMS:
         normalized = re.sub(pattern, replacement, normalized)
     match = _CLOCK.fullmatch(normalized) or _UNITS.fullmatch(normalized)
