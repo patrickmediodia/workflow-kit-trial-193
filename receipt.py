@@ -16,4 +16,4 @@ def header(shop: str) -> str:
     name = shop.strip()
     if not name:
         raise ValueError("shop name is empty")
-    return f"Receipt: {name}"
+    return f"Till receipt for {name}"
