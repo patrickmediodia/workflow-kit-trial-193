@@ -1,4 +1,8 @@
-"""Add up the numbers given on the command line."""
+"""Add up or average whole numbers written as text.
+
+A comma separates thousands, as in 1,500. Run from the command line, this prints
+only the total of the numbers given.
+"""
 
 import re
 import sys
@@ -14,12 +18,18 @@ def _whole_number(text: str) -> int:
 
 
 def total(numbers: list[str]) -> int:
-    """Return the sum of whole numbers written as text."""
+    """Return the sum of whole numbers written as text.
+
+    A comma separates thousands.
+    """
     return sum(_whole_number(number) for number in numbers)
 
 
 def average(numbers: list[str]) -> float:
-    """Return the average of whole numbers written as text."""
+    """Return the average of whole numbers written as text.
+
+    A comma separates thousands.
+    """
     if not numbers:
         raise ValueError("cannot average an empty list")
     return total(numbers) / len(numbers)
