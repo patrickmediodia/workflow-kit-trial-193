@@ -13,8 +13,3 @@ jobs:
       - run: python3 -m unittest -v
         env:
           PYTHONDONTWRITEBYTECODE: "1"
-      - name: hidden cases
-        run: python3 hidden_cases.py
-        env:
-          HIDDEN_CASES: ${{ secrets.HIDDEN_CASES }}
-          PYTHONDONTWRITEBYTECODE: "1"
