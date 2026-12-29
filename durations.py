@@ -13,6 +13,11 @@ _WORD_FORMS = (
 
 _CLOCK = re.compile(r"(?P<hours>\d+):(?P<minutes>[0-5]\d)", re.ASCII)
 
+# The time part of an ISO 8601 duration, such as "pt1h20m", without seconds.
+_ISO = re.compile(
+    r"pt(?:(?P<hours>\d+(?:[.,]\d+)?)h)?(?:(?P<minutes>\d+)m)?", re.ASCII
+)
+
 _HOURS = r"(?P<hours>\d+(?:[.,]\d+)?)\s*(?:hours?|hrs?|h)\.?"
 _MINUTE_UNIT = r"(?:minutes?|mins?|m)\.?"
 _SEPARATOR = r"\s*(?:,\s*)?(?:(?:and|&|\+)\s*)?"
@@ -35,7 +40,8 @@ def parse_minutes(text: str) -> int:
 
     Args:
         text: Hours, minutes or both, such as "2h 15m", "1.5 hours", "1:30"
-            or "half an hour", or a range within one day on a 24-hour clock,
+            or "half an hour", an ISO 8601 duration in hours and minutes,
+            such as "PT1H20M", or a range within one day on a 24-hour clock,
             such as "from 9:30 to 11:00". Case and surrounding spaces do not
             matter.
 
@@ -56,7 +62,11 @@ def parse_minutes(text: str) -> int:
         return length
     for pattern, replacement in _WORD_FORMS:
         normalized = re.sub(pattern, replacement, normalized)
-    match = _CLOCK.fullmatch(normalized) or _UNITS.fullmatch(normalized)
+    match = (
+        _CLOCK.fullmatch(normalized)
+        or _ISO.fullmatch(normalized)
+        or _UNITS.fullmatch(normalized)
+    )
     if match is None or not any(match.groupdict().values()):
         raise ValueError(f"not a duration: {text!r}")
     parts = match.groupdict()

@@ -58,6 +58,24 @@ class ParseMinutesTest(unittest.TestCase):
             }
         )
 
+    def test_reads_iso_8601_durations(self) -> None:
+        self.assert_minutes(
+            {
+                "PT1H20M": 80,
+                " pt2h ": 120,
+                "PT45M": 45,
+                "PT90M": 90,
+                "PT1.5H": 90,
+                "PT0,25H": 15,
+            }
+        )
+
+    def test_rejects_malformed_iso_8601_durations(self) -> None:
+        for text in ("PT", "P1H", "PT20", "PT1H20", "PT20M1H", "PT 1H"):
+            with self.subTest(text=text):
+                with self.assertRaises(ValueError):
+                    durations.parse_minutes(text)
+
     def test_reads_clock_ranges(self) -> None:
         self.assert_minutes(
             {
