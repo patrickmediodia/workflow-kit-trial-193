@@ -128,6 +128,44 @@ class ParseMinutesTest(unittest.TestCase):
                 "20min x3": 60,
                 "20 min, 3 times": 60,
                 "1 hour and 2 x 10 min": 80,
+                "1:30 hours and 15 minutes": 105,
+            }
+        )
+
+    def test_applies_a_count_at_the_end_to_its_own_term(self) -> None:
+        self.assert_reads(
+            {
+                "20 min and 10 min twice": 40,
+                "1h + 20 min 3 times": 120,
+                "1h minus 10 min twice": 40,
+                "an hour and a half twice": 180,
+                "20 min each twice": 40,
+                "20 min sessions twice": 40,
+            }
+        )
+
+    def test_repeats_hours_and_minutes_together(self) -> None:
+        self.assert_reads(
+            {
+                "twice 1 hour and 30 minutes": 180,
+                "an hour and 15 minutes, 3 times": 225,
+                "twice 1 hour and a half": 180,
+                "twice 1 hour and 30 minutes and 5 min": 185,
+                "1 hour, and 30 minutes x 2 plus 5 min": 185,
+                "5 min and 2 x 1h & 30m": 185,
+            }
+        )
+
+    def test_reads_forms_beside_each_other(self) -> None:
+        self.assert_reads(
+            {
+                "3 x 20 mins each": 60,
+                "3 x 20 minutes each": 60,
+                "an hour and a half plus 10 minutes": 100,
+                "an hour and a half less 5 minutes": 85,
+                "an hour and a half & 10 minutes": 100,
+                "two 1-hour sessions": 120,
+                "a hundred and a half hours": 6030,
             }
         )
 
@@ -185,6 +223,8 @@ class ParseMinutesTest(unittest.TestCase):
             "an hour minus 5",
             "+ 2h 3h",
             "3 x 20 min + 10",
+            "30 and 60 seconds",
+            "30 60s",
         ):
             with self.subTest(text=text):
                 with self.assertRaises(ValueError):

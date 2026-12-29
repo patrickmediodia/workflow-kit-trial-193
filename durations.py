@@ -1,8 +1,8 @@
 """Read durations that people type."""
 
+import fractions
 import re
 from collections.abc import Callable
-from fractions import Fraction
 
 _ONES = (
     "one two three four five six seven eight nine ten eleven twelve thirteen "
@@ -28,6 +28,11 @@ _HOUR = r"(?:hours?|hrs?|hs|h)"
 _MINUTE = r"(?:minutes?|mins?|mns?|m|'|′|’)"
 _SECOND = r"(?:seconds?|secs?|s)"
 _PART = r"(?:1/[234]|[23]/[34])"
+# A comma before one or two digits marks decimals. Thousands separators are
+# removed by the first phrase.
+_AMOUNT = r"(?:(?:\d+ )?\d+/[1-9]\d*|\d+,\d{1,2}(?!\d)|\d*\.\d+|\d+)"
+# Where a duration may end: the text ends, or a count or another term follows.
+_END = r"(?=$| ?[+&]|,| (?:x|and|plus|minus|less|short of)\b)"
 
 
 def _hundreds(match: re.Match[str]) -> str:
@@ -38,7 +43,7 @@ def _hundreds(match: re.Match[str]) -> str:
 
 def _part_of_hour(match: re.Match[str]) -> str:
     """Return a fraction of an hour as minutes."""
-    return f"{Fraction(match[1]) * 60} minutes"
+    return f"{fractions.Fraction(match[1]) * 60} minutes"
 
 
 # Applied in order: later phrases rely on the rewrites made by earlier ones.
@@ -66,11 +71,12 @@ _PHRASES: tuple[tuple[str, str | Callable[[re.Match[str]], str]], ...] = (
     # "2 half hours" is two lots of half an hour.
     (r"(?<!and )\b(\d+) (half|quarter) (hour|hr)s\b", r"\1 x 1 \2 \3"),
     (r"^twice (.+)$", r"2 x \1"),
-    (r"^(.+) twice$", r"2 x \1"),
-    (r"^(.+?),? (\d+) ?(?:times|x|×)$", r"\2 x \1"),
-    (r"^(\d+) (\d+ min(?:ute)?) (?:sessions|blocks)$", r"\1 x \2"),
-    (r"(?<=min) each$", ""),
-    (r"(\d ?(?:min|minute|hour)) (?:sessions|blocks)$", r"\1"),
+    # A count at the end stays at the end, so that it repeats only its own term.
+    (r" twice$", " x 2"),
+    (r",? (\d+) ?(?:times|x|×)$", r" x \1"),
+    (r"^(\d+) (\d+ (?:min|minute|hour|hr)) (?:sessions|blocks)$", r"\1 x \2"),
+    (rf"(min(?:ute)?s?) each{_END}", r"\1"),
+    (rf"(\d ?(?:min|minute|hour)) (?:sessions|blocks){_END}", r"\1"),
     # Fractions in words.
     (r"\b3 quarters?\b", "3/4"),
     (r"\b2 thirds\b", "2/3"),
@@ -78,7 +84,8 @@ _PHRASES: tuple[tuple[str, str | Callable[[re.Match[str]], str]], ...] = (
     (r"(?<!\d )\b(?:(?:a|1) )?quarter\b", "1/4"),
     (r"(?<!\d )\b(?:(?:a|1) )?third\b", "1/3"),
     (r"\b(?:a )?couple (?:of )?(?=(?:hour|hr|minute|min)s?\b)", "2 "),
-    (r"\b(a|[1-9]) hundred\b(?:(?: and)? ([1-9]\d?)\b)?", _hundreds),
+    # The digits after "hundred" are not the top of a fraction, as in "1/2".
+    (r"\b(a|[1-9]) hundred\b(?:(?: and)? ([1-9]\d?)\b(?!/))?", _hundreds),
     # "2 and 1/2 hours" is the mixed number "2 1/2 hours".
     (rf"\b(\d+) and ({_PART}) ({_HOUR}|{_MINUTE})\b", r"\1 \2 \3"),
     (rf"(?<![\d/])({_PART}) (?:of )?an? (?:hour|hr)\b", _part_of_hour),
@@ -86,11 +93,16 @@ _PHRASES: tuple[tuple[str, str | Callable[[re.Match[str]], str]], ...] = (
     (r"\ban? (?=(?:hour|hr|minute|min)\b)", "1 "),
     (r"^(?=(?:hour|hr)(?: |$))", "1 "),
     # "2 hours and a half" is "2 1/2 hours".
-    (rf"\b(\d+) ?({_HOUR})\.? and ({_PART})$", r"\1 \3 \2"),
+    (rf"\b(\d+) ?({_HOUR})\.? and ({_PART}){_END}", r"\1 \3 \2"),
+    # Hours and the minutes after them are one duration: drop what joins them.
+    (
+        # A clock time such as "1:30 hours" already has its minutes.
+        rf"(?<![\d:])(\d+ ?{_HOUR}\.?)(?:, ?(?:and )?| and | ?& ?)"
+        rf"(?={_AMOUNT} ?{_MINUTE}(?![a-z]))",
+        r"\1 ",
+    ),
 )
 
-# A comma marks decimals only before one or two digits, so "1,000" is rejected.
-_AMOUNT = r"(?:(?:\d+ )?\d+/[1-9]\d*|\d+,\d{1,2}(?!\d)|\d*\.\d+|\d+)"
 _DURATION = re.compile(
     rf"(?:(?P<hours>{_AMOUNT}) ?{_HOUR}\.?)?"
     r" ?(?:(?:, ?and|,|and|&|\+|plus) ?)?"
@@ -122,16 +134,16 @@ def _normalize(text: str) -> str:
     return result.strip()
 
 
-def _amount(text: str | None) -> Fraction:
+def _amount(text: str | None) -> fractions.Fraction:
     """Return the value of a matched amount, or zero if there is none."""
     parts = (text or "0").replace(",", ".").split()
-    return sum((Fraction(part) for part in parts), Fraction())
+    return sum(map(fractions.Fraction, parts), fractions.Fraction())
 
 
-def _read(text: str) -> Fraction | None:
+def _read(text: str) -> fractions.Fraction | None:
     """Return the minutes in normalized text, or None without a duration."""
     if clock := _CLOCK.fullmatch(text):
-        return Fraction(int(clock[1]) * 60 + int(clock[2]))
+        return fractions.Fraction(int(clock[1]) * 60 + int(clock[2]))
     match = _DURATION.fullmatch(text)
     if match is None:
         return None
@@ -142,13 +154,13 @@ def _read(text: str) -> Fraction | None:
         return None
     # A number without a unit means minutes only after hours, as in "1h30".
     if minutes is not None and unit is None:
-        if not (minutes.isdecimal() and int(minutes) < 60):
+        if hours is None or not (minutes.isdecimal() and int(minutes) < 60):
             return None
     total = _amount(hours) * 60 + _amount(minutes)
     return total + _amount(seconds) / 60
 
 
-def _read_product(text: str) -> Fraction | None:
+def _read_product(text: str) -> fractions.Fraction | None:
     """Return the minutes in one duration, which may be repeated."""
     match = _COUNT_FIRST.fullmatch(text) or _COUNT_LAST.fullmatch(text)
     if match is None:
@@ -157,7 +169,7 @@ def _read_product(text: str) -> Fraction | None:
     return None if each is None else int(match["count"]) * each
 
 
-def _read_sum(text: str) -> Fraction | None:
+def _read_sum(text: str) -> fractions.Fraction | None:
     """Return the minutes in durations that are added together."""
     whole = _read_product(text)
     if whole is not None:
@@ -166,10 +178,10 @@ def _read_sum(text: str) -> Fraction | None:
     values = [term for term in terms if term is not None]
     if len(values) < 2 or len(values) != len(terms):
         return None
-    return sum(values, Fraction())
+    return sum(values, fractions.Fraction())
 
 
-def _read_difference(text: str) -> Fraction | None:
+def _read_difference(text: str) -> fractions.Fraction | None:
     """Return the minutes in a sum, less any sum taken from it."""
     if match := re.fullmatch(r"(.+) (?:less than|short of) (.+)", text):
         taken, start = match[1], match[2]
