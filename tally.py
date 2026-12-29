@@ -3,7 +3,7 @@
 import re
 import sys
 
-_GROUPED_BY_THOUSANDS = re.compile(r"\s*[+-]?\d{1,3}(,\d{3})+\s*")
+_GROUPED_BY_THOUSANDS = re.compile(r"\s*[+-]?[1-9]\d{0,2}(,\d{3})+\s*")
 
 
 def _whole_number(text: str) -> int:
