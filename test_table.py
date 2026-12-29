@@ -35,6 +35,24 @@ class RenderTest(unittest.TestCase):
 
         self.assertEqual(result, "Travel  2\nfood    1")
 
+    def test_never_cuts_a_long_category_name(self) -> None:
+        name = "home repairs and garden supplies in 2026"
+
+        result = table.render(
+            {
+                "food": decimal.Decimal("19.75"),
+                name: decimal.Decimal("1.00"),
+                "travel": decimal.Decimal("3.00"),
+            }
+        )
+
+        self.assertEqual(
+            result,
+            "food" + " " * 38 + "19.75\n"
+            + name + "   1.00\n"
+            + "travel" + " " * 37 + "3.00",
+        )
+
     def test_no_totals_give_an_empty_string(self) -> None:
         self.assertEqual(table.render({}), "")
 
