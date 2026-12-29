@@ -18,7 +18,7 @@ def header(shop: str, day: str | None = None) -> str:
     name = shop.strip()
     if not name:
         raise ValueError("shop name is empty")
-    heading = f"Receipt: {name}"
+    heading = f"Till receipt for {name}"
     if day is None:
         return heading
     shown_day = day.strip()
