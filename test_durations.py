@@ -49,6 +49,8 @@ class ParseMinutesTest(unittest.TestCase):
                 "an hour": 60,
                 "a minute": 1,
                 "Half an hour": 30,
+                "half hour": 30,
+                "a half hour": 30,
                 "an hour and a half": 90,
                 "2 and a half hours": 150,
                 "an hour and 15 minutes": 75,
