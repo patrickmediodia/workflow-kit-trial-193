@@ -32,6 +32,25 @@ class ByCategoryTest(unittest.TestCase):
             totals.by_category(records), {"food": decimal.Decimal("0.30")}
         )
 
+    def test_groups_exact_category_names_in_a_plain_dict(self) -> None:
+        records = [
+            _expense("food", "1.00"),
+            _expense("Food", "2.00"),
+            _expense(" food", "3.00"),
+        ]
+
+        result = totals.by_category(records)
+
+        self.assertIs(type(result), dict)
+        self.assertEqual(
+            result,
+            {
+                "food": decimal.Decimal("1.00"),
+                "Food": decimal.Decimal("2.00"),
+                " food": decimal.Decimal("3.00"),
+            },
+        )
+
     def test_no_records_give_no_totals(self) -> None:
         self.assertEqual(totals.by_category([]), {})
 
