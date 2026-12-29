@@ -105,6 +105,91 @@ class ParseMinutesTest(unittest.TestCase):
             }
         )
 
+    def test_reads_repeated_durations(self) -> None:
+        self.assert_reads(
+            {
+                "3 x 20 min": 60,
+                "3x20m": 60,
+                "3 × 20 minutes": 60,
+                "3*20 mins": 60,
+                "three times twenty minutes": 60,
+                "3 lots of 20 minutes": 60,
+                "3 sets of 20 min": 60,
+                "20 min x 3": 60,
+                "twice 45 minutes": 90,
+                "half an hour twice": 60,
+                "2 x 1h 30m": 180,
+                "2 x 1h + 30m": 150,
+                "2 half hours": 60,
+                "two quarter hours": 30,
+                "three 20-minute sessions": 60,
+                "3 x 20 min each": 60,
+                "2 x 20 minute sessions": 40,
+                "20min x3": 60,
+                "20 min, 3 times": 60,
+                "1 hour and 2 x 10 min": 80,
+            }
+        )
+
+    def test_reads_sums_and_differences(self) -> None:
+        self.assert_reads(
+            {
+                "20 min + 20 min": 40,
+                "1 hour and 1 hour": 120,
+                "1h + 30m + 15m": 105,
+                "2 hours minus 10 minutes": 110,
+                "an hour less 5 minutes": 55,
+                "10 minutes less than an hour": 50,
+                "5 minutes short of 2 hours": 115,
+            }
+        )
+
+    def test_reads_other_ways_of_typing(self) -> None:
+        self.assert_reads(
+            {
+                "45'": 45,
+                "1h30’": 90,
+                "20 mn": 20,
+                "2hs": 120,
+                "fourty five mintues": 45,
+                "1 hour(s)": 60,
+                "1,440 minutes": 1440,
+                "hour": 60,
+                "an hour n a half": 90,
+                "1 hour & a half": 90,
+                "a dozen minutes": 12,
+                "a full hour": 60,
+                "1 whole hour": 60,
+                "an hour-ish": 60,
+                "2ish hours": 120,
+                "2 hours' worth": 120,
+                "an hour's worth": 60,
+                "1h in total": 60,
+                "took 2 hours": 120,
+                "≈ 30 min": 30,
+                "(45 min)": 45,
+                "+30m": 30,
+            }
+        )
+
+    def test_rejects_unclear_arithmetic(self) -> None:
+        for text in (
+            "3 x 20",
+            "x 20 min",
+            "3 x",
+            "20 min x",
+            "1h - 15m",
+            "2h-3h",
+            "less than an hour",
+            "10 minutes minus 1 hour",
+            "an hour minus 5",
+            "+ 2h 3h",
+            "3 x 20 min + 10",
+        ):
+            with self.subTest(text=text):
+                with self.assertRaises(ValueError):
+                    durations.parse_minutes(text)
+
     def test_rejects_text_without_a_duration(self) -> None:
         for text in (
             "",
@@ -118,13 +203,12 @@ class ParseMinutesTest(unittest.TestCase):
             "1h 1.5",
             "1:75",
             "1/0h",
-            "1,000 minutes",
+            "1,0000 minutes",
             "1.5m",
             "-2h",
             "2h 3h",
             "2h later",
             "a quarter",
-            "2 half hours",
             "a few hours",
             "an hour or two",
             "just over an hour",

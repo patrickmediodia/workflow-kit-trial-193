@@ -17,8 +17,15 @@ for _ten, _word in enumerate(_TENS, start=2):
 # Longest first, so that "twenty five" wins over "twenty".
 _WORD = re.compile(rf"\b({'|'.join(sorted(_WORDS, key=len, reverse=True))})\b")
 
-_HOUR = r"(?:hours?|hrs?|h)"
-_MINUTE = r"(?:minutes?|mins?|m)"
+# Common misspellings, corrected before number words are read.
+_TYPOS = (
+    (r"\bfourty\b", "forty"),
+    (r"\bninty\b", "ninety"),
+    (r"\b(?:mintues?|minuts?|minuets?)\b", "minutes"),
+)
+
+_HOUR = r"(?:hours?|hrs?|hs|h)"
+_MINUTE = r"(?:minutes?|mins?|mns?|m|'|′|’)"
 _SECOND = r"(?:seconds?|secs?|s)"
 _PART = r"(?:1/[234]|[23]/[34])"
 
@@ -36,14 +43,35 @@ def _part_of_hour(match: re.Match[str]) -> str:
 
 # Applied in order: later phrases rely on the rewrites made by earlier ones.
 _PHRASES: tuple[tuple[str, str | Callable[[re.Match[str]], str]], ...] = (
+    # "1,440" has a thousands separator, as three digits follow the comma.
+    (r"(?<![\d.,])([1-9]\d{0,2}),(\d{3})(?![\d,])", r"\1\2"),
     # Words and marks around a duration that do not change it.
+    (r"^\((.*)\)$", r"\1"),
+    (r"(?<=[a-z])\(s\)", "s"),
+    (r"(?<=hour)['’]s\b|(?:(?<=hours)|(?<=utes))['’]", ""),
     (
-        r"^(?:(?:about|around|approximately|approx\.?|roughly|circa|exactly"
-        r"|just|for) |~ ?)+",
+        r"^(?:(?:about|around|approximately|approx\.?|roughly|circa|ca\.?"
+        r"|exactly|just|for|took|takes|spent|lasted) |[~≈] ?|\+ ?)+",
         "",
     ),
-    (r"(?: (?:or so|long|exactly))?[.!]*$", ""),
-    # Fractions in words. "2 half hours" is left alone, so it is rejected.
+    (r"(?<=\d) ?ish\b", ""),
+    (
+        r"(?: (?:or so|long|exactly|ish|worth|in total|total|altogether))*"
+        r"[.!]*$",
+        "",
+    ),
+    (r"\b(a|an|1) (?:full|whole|solid) (?=hour|minute)", r"\1 "),
+    (r" (?:&|n|'n') (?=a |1/)", " and "),
+    (r"\ba dozen\b", "12"),
+    # "2 half hours" is two lots of half an hour.
+    (r"(?<!and )\b(\d+) (half|quarter) (hour|hr)s\b", r"\1 x 1 \2 \3"),
+    (r"^twice (.+)$", r"2 x \1"),
+    (r"^(.+) twice$", r"2 x \1"),
+    (r"^(.+?),? (\d+) ?(?:times|x|×)$", r"\2 x \1"),
+    (r"^(\d+) (\d+ min(?:ute)?) (?:sessions|blocks)$", r"\1 x \2"),
+    (r"(?<=min) each$", ""),
+    (r"(\d ?(?:min|minute|hour)) (?:sessions|blocks)$", r"\1"),
+    # Fractions in words.
     (r"\b3 quarters?\b", "3/4"),
     (r"\b2 thirds\b", "2/3"),
     (r"(?<!\d )\b(?:(?:a|1) )?half\b", "1/2"),
@@ -56,7 +84,7 @@ _PHRASES: tuple[tuple[str, str | Callable[[re.Match[str]], str]], ...] = (
     (rf"(?<![\d/])({_PART}) (?:of )?an? (?:hour|hr)\b", _part_of_hour),
     (rf"(?<=and )({_PART}) (?:hour|hr)\b", _part_of_hour),
     (r"\ban? (?=(?:hour|hr|minute|min)\b)", "1 "),
-    (r"^(?=(?:hour|hr) and )", "1 "),
+    (r"^(?=(?:hour|hr)(?: |$))", "1 "),
     # "2 hours and a half" is "2 1/2 hours".
     (rf"\b(\d+) ?({_HOUR})\.? and ({_PART})$", r"\1 \3 \2"),
 )
@@ -71,6 +99,13 @@ _DURATION = re.compile(
 )
 _CLOCK = re.compile(rf"(\d+):([0-5]\d)(?::00)?(?: ?{_HOUR}\.?)?")
 
+_TIMES = r"(?:x|×|\*|times(?: of)?|(?:lots|sets|blocks|sessions|rounds) of)"
+# A repeated duration cannot contain "+" or "and": "2 x 1h + 30m" is a sum.
+_OPERAND = r"(?P<operand>(?:(?!\+|\bplus\b|\band\b).)+?)"
+_COUNT_FIRST = re.compile(rf"(?P<count>\d+) ?{_TIMES} ?{_OPERAND}")
+_COUNT_LAST = re.compile(rf"{_OPERAND} ?(?:x|×|\*|times) ?(?P<count>\d+)")
+_PLUS = re.compile(r" ?(?:\+|,? ?\band\b|\bplus\b|&) ?")
+
 
 def _normalize(text: str) -> str:
     """Return the text in lower case with words written as digits."""
@@ -79,6 +114,8 @@ def _normalize(text: str) -> str:
         result = result.replace(mark, fraction)
     result = " ".join(result.split())
     result = re.sub(r"(?<=[a-z])-(?=[a-z])|(?<=\d)-(?=[a-z])", " ", result)
+    for pattern, correction in _TYPOS:
+        result = re.sub(pattern, correction, result)
     result = _WORD.sub(lambda match: str(_WORDS[match[1]]), result)
     for pattern, replacement in _PHRASES:
         result = re.sub(pattern, replacement, result)
@@ -111,12 +148,48 @@ def _read(text: str) -> Fraction | None:
     return total + _amount(seconds) / 60
 
 
+def _read_product(text: str) -> Fraction | None:
+    """Return the minutes in one duration, which may be repeated."""
+    match = _COUNT_FIRST.fullmatch(text) or _COUNT_LAST.fullmatch(text)
+    if match is None:
+        return _read(text)
+    each = _read(match["operand"])
+    return None if each is None else int(match["count"]) * each
+
+
+def _read_sum(text: str) -> Fraction | None:
+    """Return the minutes in durations that are added together."""
+    whole = _read_product(text)
+    if whole is not None:
+        return whole
+    terms = [_read_product(term) for term in _PLUS.split(text)]
+    values = [term for term in terms if term is not None]
+    if len(values) < 2 or len(values) != len(terms):
+        return None
+    return sum(values, Fraction())
+
+
+def _read_difference(text: str) -> Fraction | None:
+    """Return the minutes in a sum, less any sum taken from it."""
+    if match := re.fullmatch(r"(.+) (?:less than|short of) (.+)", text):
+        taken, start = match[1], match[2]
+    elif match := re.fullmatch(r"(.+) (?:minus|less) (.+)", text):
+        start, taken = match[1], match[2]
+    else:
+        return _read_sum(text)
+    minuend, subtrahend = _read_sum(start), _read_sum(taken)
+    if minuend is None or subtrahend is None or subtrahend > minuend:
+        return None
+    return minuend - subtrahend
+
+
 def parse_minutes(text: str) -> int:
     """Return the minutes in a duration that a person typed.
 
     Args:
         text: Hours, minutes or both, such as "2h 15m", "1:30", "1.5 hours"
-            or "half an hour".
+            or "half an hour", which may be repeated, added or subtracted, as
+            in "3 x 20 min" or "an hour less 5 minutes".
 
     Returns:
         The duration in whole minutes.
@@ -124,7 +197,7 @@ def parse_minutes(text: str) -> int:
     Raises:
         ValueError: The text is not a duration in whole minutes.
     """
-    total = _read(_normalize(text))
+    total = _read_difference(_normalize(text))
     if total is None or total.denominator != 1:
         raise ValueError(f"not a duration in whole minutes: {text!r}")
     return total.numerator
