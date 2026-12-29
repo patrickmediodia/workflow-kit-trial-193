@@ -57,5 +57,36 @@ class WordsTest(unittest.TestCase):
                 dates.words(text)
 
 
+class FullTest(unittest.TestCase):
+    def test_writes_each_day_of_the_week(self) -> None:
+        for day, name in enumerate(
+            (
+                "Tuesday",
+                "Wednesday",
+                "Thursday",
+                "Friday",
+                "Saturday",
+                "Sunday",
+                "Monday",
+            ),
+            start=1,
+        ):
+            text = f"2026-12-{day:02d}"
+            with self.subTest(text=text):
+                self.assertEqual(
+                    dates.full(text), f"{name} {day} December 2026"
+                )
+
+    def test_writes_a_leap_day(self) -> None:
+        self.assertEqual(
+            dates.full("2024-02-29"), "Thursday 29 February 2024"
+        )
+
+    def test_rejects_invalid_date_text(self) -> None:
+        for text in ("", "2026-02-29", "20261201"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                dates.full(text)
+
+
 if __name__ == "__main__":
     unittest.main()

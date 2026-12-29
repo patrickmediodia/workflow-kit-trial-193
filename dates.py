@@ -3,6 +3,16 @@
 import datetime
 
 
+_DAY_NAMES = (
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+)
+
 _MONTH_NAMES = (
     "January",
     "February",
@@ -34,3 +44,11 @@ def words(text: str) -> str:
         raise ValueError("expected a date in YYYY-MM-DD form")
 
     return f"{date.day} {_MONTH_NAMES[date.month - 1]} {date.year}"
+
+
+def full(text: str) -> str:
+    """Write a YYYY-MM-DD date in words after its English day name."""
+    date_in_words = words(text)
+    weekday = datetime.date.fromisoformat(text).weekday()
+
+    return f"{_DAY_NAMES[weekday]} {date_in_words}"
