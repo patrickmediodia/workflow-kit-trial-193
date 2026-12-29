@@ -1,14 +1,15 @@
 """Read durations that people type."""
 
 import re
+from collections.abc import Callable
 from fractions import Fraction
 
 _ONES = (
     "one two three four five six seven eight nine ten eleven twelve thirteen "
     "fourteen fifteen sixteen seventeen eighteen nineteen"
 ).split()
-_TENS = "twenty thirty forty fifty".split()
-_WORDS = {word: number for number, word in enumerate(_ONES, start=1)}
+_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+_WORDS = {word: number for number, word in enumerate(("zero", *_ONES))}
 for _ten, _word in enumerate(_TENS, start=2):
     _WORDS[_word] = _ten * 10
     for _one, _suffix in enumerate(_ONES[:9], start=1):
@@ -18,35 +19,66 @@ _WORD = re.compile(rf"\b({'|'.join(sorted(_WORDS, key=len, reverse=True))})\b")
 
 _HOUR = r"(?:hours?|hrs?|h)"
 _MINUTE = r"(?:minutes?|mins?|m)"
+_SECOND = r"(?:seconds?|secs?|s)"
+_PART = r"(?:1/[234]|[23]/[34])"
 
-# Applied in order: each phrase is rewritten before a shorter one inside it.
-_PHRASES = (
-    (r"½", " 1/2"),
-    (r"¼", " 1/4"),
-    (r"¾", " 3/4"),
-    (r"\b(?:3|three) quarters of an hour\b", "45 minutes"),
-    (r"\b(?:a )?quarter (?:of )?(?:an )?hour\b", "15 minutes"),
-    (rf"\b(\d+) and a half ({_HOUR})\b", r"\1.5 \2"),
-    (rf"\ban ({_HOUR}) and a half\b", r"1.5 \1"),
-    (rf"\b(\d+) ?({_HOUR}) and a half\b", r"\1.5 \2"),
-    (r"\b(?:a )?half (?:an? )?hour\b", "30 minutes"),
-    (r"\ban? (?=(?:hour|minute)\b)", "1 "),
+
+def _hundreds(match: re.Match[str]) -> str:
+    """Return "a hundred and twenty" and the like as one number."""
+    hundreds = 1 if match[1] == "a" else int(match[1])
+    return str(hundreds * 100 + int(match[2] or 0))
+
+
+def _part_of_hour(match: re.Match[str]) -> str:
+    """Return a fraction of an hour as minutes."""
+    return f"{Fraction(match[1]) * 60} minutes"
+
+
+# Applied in order: later phrases rely on the rewrites made by earlier ones.
+_PHRASES: tuple[tuple[str, str | Callable[[re.Match[str]], str]], ...] = (
+    # Words and marks around a duration that do not change it.
+    (
+        r"^(?:(?:about|around|approximately|approx\.?|roughly|circa|exactly"
+        r"|just|for) |~ ?)+",
+        "",
+    ),
+    (r"(?: (?:or so|long|exactly))?[.!]*$", ""),
+    # Fractions in words. "2 half hours" is left alone, so it is rejected.
+    (r"\b3 quarters?\b", "3/4"),
+    (r"\b2 thirds\b", "2/3"),
+    (r"(?<!\d )\b(?:(?:a|1) )?half\b", "1/2"),
+    (r"(?<!\d )\b(?:(?:a|1) )?quarter\b", "1/4"),
+    (r"(?<!\d )\b(?:(?:a|1) )?third\b", "1/3"),
+    (r"\b(?:a )?couple (?:of )?(?=(?:hour|hr|minute|min)s?\b)", "2 "),
+    (r"\b(a|[1-9]) hundred\b(?:(?: and)? ([1-9]\d?)\b)?", _hundreds),
+    # "2 and 1/2 hours" is the mixed number "2 1/2 hours".
+    (rf"\b(\d+) and ({_PART}) ({_HOUR}|{_MINUTE})\b", r"\1 \2 \3"),
+    (rf"(?<![\d/])({_PART}) (?:of )?an? (?:hour|hr)\b", _part_of_hour),
+    (rf"(?<=and )({_PART}) (?:hour|hr)\b", _part_of_hour),
+    (r"\ban? (?=(?:hour|hr|minute|min)\b)", "1 "),
+    (r"^(?=(?:hour|hr) and )", "1 "),
+    # "2 hours and a half" is "2 1/2 hours".
+    (rf"\b(\d+) ?({_HOUR})\.? and ({_PART})$", r"\1 \3 \2"),
 )
 
 # A comma marks decimals only before one or two digits, so "1,000" is rejected.
 _AMOUNT = r"(?:(?:\d+ )?\d+/[1-9]\d*|\d+,\d{1,2}(?!\d)|\d*\.\d+|\d+)"
 _DURATION = re.compile(
     rf"(?:(?P<hours>{_AMOUNT}) ?{_HOUR}\.?)?"
-    r" ?(?:(?:,|and|&|\+) ?)?"
+    r" ?(?:(?:, ?and|,|and|&|\+|plus) ?)?"
     rf"(?:(?P<minutes>{_AMOUNT})(?P<unit> ?{_MINUTE}\.?)?)?"
+    rf"(?: ?(?:(?:,|and) ?)?(?<!\d)(?P<seconds>\d+) ?{_SECOND}\.?)?"
 )
-_CLOCK = re.compile(rf"(\d+):([0-5]\d)(?: ?{_HOUR}\.?)?")
+_CLOCK = re.compile(rf"(\d+):([0-5]\d)(?::00)?(?: ?{_HOUR}\.?)?")
 
 
 def _normalize(text: str) -> str:
     """Return the text in lower case with words written as digits."""
-    result = " ".join(text.lower().split())
-    result = re.sub(r"(?<=[a-z])-(?=[a-z])", " ", result)
+    result = text.lower()
+    for mark, fraction in (("½", " 1/2"), ("¼", " 1/4"), ("¾", " 3/4")):
+        result = result.replace(mark, fraction)
+    result = " ".join(result.split())
+    result = re.sub(r"(?<=[a-z])-(?=[a-z])|(?<=\d)-(?=[a-z])", " ", result)
     result = _WORD.sub(lambda match: str(_WORDS[match[1]]), result)
     for pattern, replacement in _PHRASES:
         result = re.sub(pattern, replacement, result)
@@ -66,14 +98,17 @@ def _read(text: str) -> Fraction | None:
     match = _DURATION.fullmatch(text)
     if match is None:
         return None
-    hours, minutes, unit = match.group("hours", "minutes", "unit")
-    if hours is None and unit is None:
+    hours, minutes, unit, seconds = match.group(
+        "hours", "minutes", "unit", "seconds"
+    )
+    if hours is None and unit is None and seconds is None:
         return None
     # A number without a unit means minutes only after hours, as in "1h30".
     if minutes is not None and unit is None:
         if not (minutes.isdecimal() and int(minutes) < 60):
             return None
-    return _amount(hours) * 60 + _amount(minutes)
+    total = _amount(hours) * 60 + _amount(minutes)
+    return total + _amount(seconds) / 60
 
 
 def parse_minutes(text: str) -> int:

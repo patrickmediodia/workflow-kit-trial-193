@@ -55,6 +55,56 @@ class ParseMinutesTest(unittest.TestCase):
             }
         )
 
+    def test_reads_fractions_of_an_hour_in_words(self) -> None:
+        self.assert_reads(
+            {
+                "an hour and a quarter": 75,
+                "an hour and three quarters": 105,
+                "2 hours and a quarter": 135,
+                "two and three-quarter hours": 165,
+                "one-and-a-half hours": 90,
+                "hour and a half": 90,
+                "1 hour and a quarter of an hour": 75,
+                "an hour and a quarter hour": 75,
+                "1 and a half hour": 90,
+                "half of an hour": 30,
+                "½ an hour": 30,
+                "a quarter hour": 15,
+                "three-quarter hour": 45,
+                "a third of an hour": 20,
+                "1/2 hour 10 minutes": 40,
+            }
+        )
+
+    def test_reads_more_number_words(self) -> None:
+        self.assert_reads(
+            {
+                "ninety minutes": 90,
+                "a hundred and twenty minutes": 120,
+                "one hundred minutes": 100,
+                "zero minutes": 0,
+                "a couple of hours": 120,
+                "a couple hours": 120,
+            }
+        )
+
+    def test_reads_surrounding_words_and_marks(self) -> None:
+        self.assert_reads(
+            {
+                "about 2 hours": 120,
+                "~45m": 45,
+                "approx. 1h": 60,
+                "for an hour or so": 60,
+                "45 minutes.": 45,
+                "2-hour": 120,
+                "1 hour, and 15 minutes": 75,
+                "1 hour plus 15 minutes": 75,
+                "1h 30m 0s": 90,
+                "120 seconds": 2,
+                "1:30:00": 90,
+            }
+        )
+
     def test_rejects_text_without_a_duration(self) -> None:
         for text in (
             "",
@@ -73,6 +123,13 @@ class ParseMinutesTest(unittest.TestCase):
             "-2h",
             "2h 3h",
             "2h later",
+            "a quarter",
+            "2 half hours",
+            "a few hours",
+            "an hour or two",
+            "just over an hour",
+            "90 seconds",
+            "a day",
         ):
             with self.subTest(text=text):
                 with self.assertRaises(ValueError):
