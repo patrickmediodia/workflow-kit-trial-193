@@ -182,6 +182,27 @@ class ParseMinutesTest(unittest.TestCase):
             }
         )
 
+    def test_adds_what_follows_a_subtraction(self) -> None:
+        self.assert_reads(
+            {
+                "2 hours minus 10 minutes plus 1 hour": 170,
+                "1h minus 10 min + 5 min": 55,
+                "an hour less 10 minutes plus 5 minutes": 55,
+                "1h minus 10 min + 1h": 110,
+                "3h minus 1h + 30m": 150,
+                "10 minutes less than 1h + 30m": 80,            }
+        )
+
+    def test_rejects_a_sum_taken_before_its_start(self) -> None:
+        for text in (
+            "30 min + 10 minutes less than an hour",
+            "30 min plus 5 minutes short of 2 hours",
+            "1h minus 10 min +",
+        ):
+            with self.subTest(text=text):
+                with self.assertRaises(ValueError):
+                    durations.parse_minutes(text)
+
     def test_reads_other_ways_of_typing(self) -> None:
         self.assert_reads(
             {

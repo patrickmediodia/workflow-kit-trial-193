@@ -117,6 +117,8 @@ _OPERAND = r"(?P<operand>(?:(?!\+|\bplus\b|\band\b).)+?)"
 _COUNT_FIRST = re.compile(rf"(?P<count>\d+) ?{_TIMES} ?{_OPERAND}")
 _COUNT_LAST = re.compile(rf"{_OPERAND} ?(?:x|×|\*|times) ?(?P<count>\d+)")
 _PLUS = re.compile(r" ?(?:\+|,? ?\band\b|\bplus\b|&) ?")
+# What follows one of these is added, even after a subtraction.
+_EXPLICIT_PLUS = re.compile(r" ?(?:\+|\bplus\b) ?")
 
 
 def _normalize(text: str) -> str:
@@ -182,17 +184,28 @@ def _read_sum(text: str) -> fractions.Fraction | None:
 
 
 def _read_difference(text: str) -> fractions.Fraction | None:
-    """Return the minutes in a sum, less any sum taken from it."""
+    """Return the minutes in a sum, which may have one subtraction."""
+    added: list[str] = []
     if match := re.fullmatch(r"(.+) (?:less than|short of) (.+)", text):
         taken, start = match[1], match[2]
+        # "a + b less than c" may take away b alone or both a and b.
+        if _EXPLICIT_PLUS.search(taken):
+            return None
     elif match := re.fullmatch(r"(.+) (?:minus|less) (.+)", text):
-        start, taken = match[1], match[2]
+        start = match[1]
+        taken, *added = _EXPLICIT_PLUS.split(match[2])
     else:
         return _read_sum(text)
     minuend, subtrahend = _read_sum(start), _read_sum(taken)
     if minuend is None or subtrahend is None or subtrahend > minuend:
         return None
-    return minuend - subtrahend
+    total = minuend - subtrahend
+    for term in added:
+        value = _read_sum(term)
+        if value is None:
+            return None
+        total += value
+    return total
 
 
 def parse_minutes(text: str) -> int:
