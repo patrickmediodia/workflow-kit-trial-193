@@ -5,7 +5,7 @@ import sys
 
 def total(numbers: list[str]) -> float:
     """Return the sum of numbers written as text."""
-    return sum(float(number.replace(",", ".")) for number in numbers)
+    return sum(float(number.replace(",", "")) for number in numbers)
 
 
 if __name__ == "__main__":
