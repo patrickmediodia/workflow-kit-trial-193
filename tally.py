@@ -3,9 +3,9 @@
 import sys
 
 
-def total(numbers: list[str]) -> int:
-    """Return the sum of whole numbers written as text."""
-    return sum(int(number) for number in numbers)
+def total(numbers: list[str]) -> float:
+    """Return the sum of numbers written as text."""
+    return sum(float(number.replace(",", ".")) for number in numbers)
 
 
 if __name__ == "__main__":
