@@ -5,9 +5,9 @@ import re
 
 # Word forms, rewritten in order into the numeric forms that the patterns read.
 _WORD_FORMS = (
+    (r"\b(\d+) and a half (?=h)", r"\1.5 "),
     (r"\b(?:a )?half (?:an? )?hour\b", "30m"),
     (r"\ban? hour and a half\b", "1.5h"),
-    (r"\b(\d+) and a half (?=h)", r"\1.5 "),
     (r"\ban? (?=hour\b|minute\b)", "1 "),
 )
 
