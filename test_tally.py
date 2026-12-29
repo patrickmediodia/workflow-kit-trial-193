@@ -28,6 +28,9 @@ class AverageTest(unittest.TestCase):
     def test_averages_numbers(self) -> None:
         self.assertEqual(tally.average(["2", "3"]), 2.5)
 
+    def test_averages_numbers_with_a_comma(self) -> None:
+        self.assertEqual(tally.average(["1,500", "2,250"]), 1875)
+
     def test_rejects_empty_list(self) -> None:
         with self.assertRaises(ValueError):
             tally.average([])
