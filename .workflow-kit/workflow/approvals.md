@@ -3,7 +3,7 @@
 ## Recorded approvals
 
 An approval is recorded only where one of these says who approved it and what it
-covers: the text, the revision, or the branch and tickets.
+covers: the text, the revision, the branch and tickets, or the milestone.
 
 - A comment on the issue, its parent issue or another issue that Status links to
 - For a final approval or a
@@ -48,7 +48,9 @@ Other cases:
   [parent issue](publication.md#parent-issues). Link it from each ticket.
 - **[Lightweight change](README.md#short-path-for-lightweight-changes).** The
   human approves a short plan. There is no issue: the pull request or work
-  record holds the plan and approvals.
+  record holds the plan and approvals. A
+  [plan that the orchestrator approves](#delegated-approval-of-ticket-plans)
+  does not take the short path.
 
 ## Changes after approval
 
@@ -89,6 +91,10 @@ approval of the current reviewed revision. Initial approval, passing checks and
 review verdicts do not substitute for it. Only a
 [standing approval](#standing-approval-for-a-feature-branch) does.
 
+- Post the full request as a comment on the pull request, and link it in your
+  message to the human. If it covers several pull requests, post it on the first
+  one to merge, and link it on the others. Without GitHub, put it in the work
+  record.
 - Before you merge or accept the change, record the approver and the covered
   revision in the pull request or work record, and confirm the
   [record](#recorded-approvals).
@@ -167,9 +173,13 @@ Also:
 - Only the approver can add tickets. The one exception is a ticket whose plan
   is approved under a
   [delegated approval](#delegated-approval-of-ticket-plans) that names this
-  branch. When you ask the human to approve the plan of any other ticket that
-  the standing approval does not list, also ask whether to add the ticket.
+  branch. When you ask the human to approve the plan of a ticket for this branch
+  that the standing approval does not list, also ask whether to add it.
 - The approver may withdraw it at any time.
+- If it says so, it also covers updates from the branch of an
+  [earlier waiting milestone](publication.md#build-on-a-waiting-milestone).
+  Before each one merges, required checks must pass on its head. If conflicts
+  were resolved, a review must also approve that head.
 - Any other merge needs its own final approval, including a merge of updates
   from `main`.
 - Link the approval and the head revision on each pull request that it covers.
@@ -193,6 +203,8 @@ names:
 - anything that the orchestrator must ask first, besides the list below
 - when it ends
 
+Each milestone needs its own delegated approval, with its own number of plans.
+
 Approve a plan only if all of these are true:
 
 - The milestone cannot meet its agreed goal without the ticket. The need comes
@@ -204,11 +216,11 @@ Approve a plan only if all of these are true:
   branch.
 - It changes no goal, criterion, invariant or decision that the human agreed.
 - The agreed number of plans is not used up. Count every plan that you approved,
-  even if its ticket was dropped. The count starts again only with a new
-  delegated approval after this one has ended, not when the human raises the
-  number.
-- It is not another try, in the same ticket or a new one, at a problem that
-  stopped a ticket at the agreed number of failed attempts.
+  even if its ticket was dropped. For the same milestone, the count starts again
+  only with a new delegated approval after this one has ended, not when the
+  human raises the number.
+- It is not another try, in the same ticket or a new one, at a problem that a
+  ticket was stopped for failing to solve.
 - It needs nothing that the human must be asked first. That always includes:
   - a new dependency, or spending
   - permissions, credentials, security settings or CI
@@ -249,5 +261,5 @@ the milestone's other tickets until the human says which still fit.
 A changed criterion does not end the delegated approval. Check the plans that
 you approved for unmerged tickets against the conditions again.
 
-When you ask for final approval of the final pull request, list every plan
-approved this way, with a link to its approval comment.
+List every plan approved this way, with a link to its approval comment, in the
+final pull request's description and in your request for final approval.
