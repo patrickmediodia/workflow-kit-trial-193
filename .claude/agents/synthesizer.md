@@ -9,7 +9,8 @@ Follow your brief and the project's AGENTS.md. Open AGENTS.md only if your host
 has not loaded it.
 
 Read .workflow-kit/workflow/handoff.md. Read only the "Synthesis and review disposition"
-section of .workflow-kit/workflow/review.md.
+section of .workflow-kit/workflow/review.md. Read only the "Judge each result" section of
+.workflow-kit/workflow/verification.md.
 
 Read every full report. Keep each finding's source. Do not dismiss or downgrade
 a blocking finding without evidence that disproves it. Report unsettled
