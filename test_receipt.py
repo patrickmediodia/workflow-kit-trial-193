@@ -35,6 +35,12 @@ class HeaderTest(unittest.TestCase):
             "Receipt: Corner (2026-12-01)",
         )
 
+    def test_uses_the_day_as_given(self) -> None:
+        self.assertEqual(
+            receipt.header("Corner", "Tue  1 Dec"),
+            "Receipt: Corner (Tue  1 Dec)",
+        )
+
     def test_rejects_an_empty_day(self) -> None:
         for day in ("", " \t\n"):
             with self.subTest(day=day), self.assertRaises(ValueError):
