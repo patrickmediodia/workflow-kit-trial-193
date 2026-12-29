@@ -1,0 +1,78 @@
+import unittest
+
+import durations
+
+
+class ParseMinutesTest(unittest.TestCase):
+    def assert_minutes(self, cases: dict[str, int]) -> None:
+        for text, minutes in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(durations.parse_minutes(text), minutes)
+
+    def test_reads_hours_and_minutes(self) -> None:
+        self.assert_minutes({"2h 15m": 135, "45m": 45, "3h": 180, "0m": 0})
+
+    def test_reads_unit_spellings_case_and_spacing(self) -> None:
+        self.assert_minutes(
+            {
+                "  2H15M ": 135,
+                "1 hour 1 minute": 61,
+                "2 hours 30 minutes": 150,
+                "1hr 5min": 65,
+                "2 hrs. 15 mins.": 135,
+                "90 min": 90,
+            }
+        )
+
+    def test_reads_separators(self) -> None:
+        self.assert_minutes(
+            {
+                "1h, 30m": 90,
+                "1 hour and 30 minutes": 90,
+                "1 hour, and 30 minutes": 90,
+                "1h & 30m": 90,
+                "1h+30m": 90,
+            }
+        )
+
+    def test_reads_decimal_hours(self) -> None:
+        self.assert_minutes(
+            {"1.5h": 90, "1,5 hours": 90, "0.25 h": 15, "1.33h": 80}
+        )
+
+    def test_reads_short_forms(self) -> None:
+        self.assert_minutes({"1:30": 90, "0:45": 45, "1h30": 90, "1h 5": 65})
+
+    def test_reads_word_forms(self) -> None:
+        self.assert_minutes(
+            {
+                "an hour": 60,
+                "a minute": 1,
+                "Half an hour": 30,
+                "an hour and a half": 90,
+                "2 and a half hours": 150,
+                "an hour and 15 minutes": 75,
+            }
+        )
+
+    def test_rejects_text_without_a_duration(self) -> None:
+        for text in (
+            "",
+            "   ",
+            "soon",
+            "h",
+            "45",
+            "an",
+            "2h soon",
+            "about lunch 2h",
+            "1h 75",
+            "1:75",
+            "1h,",
+            "1h and",
+            "15m 2h",
+            "1.5m",
+            "-5m",
+        ):
+            with self.subTest(text=text):
+                with self.assertRaises(ValueError):
+                    durations.parse_minutes(text)
